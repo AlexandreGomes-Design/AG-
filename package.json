@@ -1,0 +1,12 @@
+{
+  "name": "sistema-ag",
+  "version": "1.0.0",
+  "description": "Sistema de gestao do Estudio AG - CRM, agenda, pacotes e contratos",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
