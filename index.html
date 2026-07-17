@@ -681,4 +681,66 @@ tr:hover td{background:var(--creme-2)}
       <div class="field"><label>Categoria</label><select id="fCat"></select></div>
       <div class="field"><label>Valor (R$)</label><input id="fValor" type="number"></div>
     </div>
-    <di
+    <div class="grid2">
+      <div class="field"><label>Cliente (se aplicável)</label><input id="fCliente" list="clientesList"></div>
+      <div class="field"><label>Status</label><select id="fStatus"><option>Pago</option><option>A receber</option><option>A pagar</option></select></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="delLancamento()" id="fDel" style="margin-right:auto;color:#a8331a;border-color:#a8331a">Excluir</button>
+      <button class="btn ghost" onclick="closeModal('ovLancamento')">Cancelar</button>
+      <button class="btn" onclick="saveLancamento()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EQUIPE -->
+<div class="overlay" id="ovEquipe">
+  <div class="modal">
+    <h3>Equipe</h3>
+    <p style="font-size:12.5px;opacity:.8;margin-top:-8px">Comece só com você. Conforme contratar, adicione aqui — os projetos poderão ser atribuídos a cada pessoa.</p>
+    <div id="equipeBody" style="margin:12px 0"></div>
+    <div class="grid2">
+      <div class="field"><label>Nome</label><input id="eqNome"></div>
+      <div class="field"><label>Função</label><input id="eqFuncao" placeholder="Designer, Social media, Comercial…"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('ovEquipe')">Fechar</button>
+      <button class="btn" onclick="addEquipe()">+ Adicionar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TEXTO (modelo briefing / genérico) -->
+<div class="overlay" id="ovTexto">
+  <div class="modal" style="max-width:640px">
+    <h3 id="txtTitle">Modelo</h3>
+    <div id="txtOut" style="white-space:pre-wrap;font-size:13px;line-height:1.6;background:#fff;border:1px solid var(--linha);border-radius:10px;padding:18px;max-height:60vh;overflow:auto"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('ovTexto')">Fechar</button>
+      <button class="btn" onclick="copyTexto()">Copiar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TELA DE LOGIN (modo nuvem) -->
+<div class="overlay" id="ovAuth" style="align-items:center">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <img src="logo-ag.png" alt="AG" style="width:76px;margin:0 auto 8px;display:block">
+    <h3 style="font-size:22px">Estúdio AG</h3>
+    <p style="font-size:13px;opacity:.75;margin-top:2px" id="authSub">Entre para acessar seu sistema na nuvem</p>
+    <div class="field" style="text-align:left;margin-top:16px"><label>E-mail</label><input id="authEmail" type="email" autocomplete="email"></div>
+    <div class="field" style="text-align:left"><label>Senha</label><input id="authPass" type="password" autocomplete="current-password"></div>
+    <div id="authMsg" style="font-size:12.5px;color:#a8331a;min-height:16px;margin-bottom:6px"></div>
+    <button class="btn" style="width:100%" id="authBtn" onclick="doLogin()">Entrar</button>
+    <p style="font-size:12.5px;margin-top:12px">
+      <a href="#" onclick="toggleAuth();return false" id="authToggle">Não tenho conta — criar</a>
+    </p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

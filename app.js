@@ -1105,4 +1105,120 @@ function delEquipe(id){DB.equipe=DB.equipe.filter(m=>m.id!==id);save();renderEqu
 ================================================================== */
 function showTexto(title,txt){$('#txtTitle').textContent=title;$('#txtOut').textContent=txt;$('#ovTexto').classList.add('on');}
 function copyTexto(){navigator.clipboard.writeText($('#txtOut').textContent).then(()=>alert('Copiado!')).catch(()=>alert('Selecione e copie manualmente.'));}
-function fillDatali
+function fillDatalists(){
+  $('#clientesList').innerHTML=DB.contatos.map(c=>`<option value="${c.nome}">`).join('');
+  $('#pacotesList').innerHTML=PACOTES.flatMap(p=>p.tiers.map(t=>t.name)).map(n=>`<option value="${n}">`).join('');
+  $('#equipeList').innerHTML=DB.equipe.map(m=>`<option value="${m.nome}">`).join('');
+}
+
+/* ---------- UTIL ---------- */
+function closeModal(id){ $('#'+id).classList.remove('on'); }
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o) o.classList.remove('on'); }));
+function exportData(){
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='sistema-ag-backup-'+iso(today())+'.json'; a.click();
+}
+function importData(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader(); r.onload=()=>{ try{ DB=normalize(JSON.parse(r.result)); save(); renderAll(); alert('Dados importados!'); }catch(err){ alert('Arquivo inválido.'); } };
+  r.readAsText(f);
+}
+function renderAll(){
+  renderHome(); renderFiltros(); renderContatos(); renderAgenda(); renderPacotes(); renderLines();
+  renderProjKpis(); renderProjFiltros(); renderProjetos(); renderBriefings(); renderFinanceiro();
+  renderOrcKpis(); renderOrcFiltros(); renderOrcamentos();
+  ctCondToggle();
+  fillDatalists();
+}
+
+/* ==================================================================
+   NUVEM (Supabase) — login + sincronização. Sem config = modo local.
+================================================================== */
+const CLOUD = !!(window.AG_CONFIG && window.AG_CONFIG.SUPABASE_URL && window.AG_CONFIG.SUPABASE_ANON_KEY && window.supabase);
+let sb=null, WS_ID=null, syncTimer=null, authMode='login', applyingRemote=false;
+if(CLOUD) sb = window.supabase.createClient(window.AG_CONFIG.SUPABASE_URL, window.AG_CONFIG.SUPABASE_ANON_KEY);
+
+function setCloudBadge(t){ const b=document.getElementById('cloudBadge'); if(b) b.textContent=t; }
+
+async function boot(){
+  if(!CLOUD){ setCloudBadge('● Modo local — dados neste navegador'); renderAll(); return; }
+  setCloudBadge('☁ Conectando…');
+  try{
+    const { data:{ session } } = await sb.auth.getSession();
+    if(!session){ renderAll(); showAuth(); return; }
+    await afterLogin(session.user);
+  }catch(e){ setCloudBadge('⚠ Falha na nuvem — modo local'); renderAll(); }
+}
+function showAuth(){ document.getElementById('ovAuth').classList.add('on'); }
+function hideAuth(){ document.getElementById('ovAuth').classList.remove('on'); }
+function toggleAuth(){
+  authMode = authMode==='login'?'signup':'login';
+  $('#authBtn').textContent = authMode==='login'?'Entrar':'Criar conta';
+  $('#authToggle').textContent = authMode==='login'?'Não tenho conta — criar':'Já tenho conta — entrar';
+  $('#authSub').textContent = authMode==='login'?'Entre para acessar seu sistema na nuvem':'Crie sua conta do Estúdio AG';
+  $('#authMsg').textContent='';
+}
+function traduzErro(m){ m=m||'';
+  if(/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
+  if(/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem conta. Tente entrar.';
+  if(/at least 6|password should be/i.test(m)) return 'A senha precisa ter ao menos 6 caracteres.';
+  if(/Email not confirmed/i.test(m)) return 'Confirme seu e-mail (ou desligue a confirmação no Supabase).';
+  return m;
+}
+async function doLogin(){
+  const email=$('#authEmail').value.trim(), pass=$('#authPass').value;
+  if(!email||!pass){ $('#authMsg').style.color='#a8331a'; $('#authMsg').textContent='Preencha e-mail e senha.'; return; }
+  $('#authBtn').disabled=true; $('#authMsg').style.color='#8a6400'; $('#authMsg').textContent='Aguarde…';
+  try{
+    const res = authMode==='signup'
+      ? await sb.auth.signUp({email,password:pass})
+      : await sb.auth.signInWithPassword({email,password:pass});
+    if(res.error) throw res.error;
+    if(authMode==='signup' && !res.data.session){
+      $('#authMsg').style.color='#2f7d4f';
+      $('#authMsg').textContent='Conta criada! Confirme o e-mail (ou desligue a confirmação no Supabase) e entre.';
+      authMode='login'; $('#authBtn').textContent='Entrar'; return;
+    }
+    hideAuth(); await afterLogin(res.data.user);
+  }catch(e){ $('#authMsg').style.color='#a8331a'; $('#authMsg').textContent=traduzErro(e.message||String(e)); }
+  finally{ $('#authBtn').disabled=false; }
+}
+async function afterLogin(user){
+  setCloudBadge('☁ Carregando seus dados…');
+  const { data:mem, error:e1 } = await sb.from('workspace_members').select('workspace_id').eq('user_id',user.id).limit(1);
+  if(e1 || !mem || !mem.length){ alert('Não encontrei seu estúdio na nuvem. Você rodou o supabase-schema.sql no SQL Editor?'); showAuth(); return; }
+  WS_ID = mem[0].workspace_id;
+  const { data:row } = await sb.from('workspace_data').select('data').eq('workspace_id',WS_ID).maybeSingle();
+  let remote = (row && row.data) ? row.data : {};
+  if(!remote.contatos){ remote = normalize(DB); await pushRemote(remote); }  // 1ª vez: sobe o local/seed
+  DB = normalize(remote);
+  document.getElementById('cloudFoot').style.display='block';
+  $('#cloudUser').textContent = user.email;
+  setCloudBadge('☁ Sincronizado');
+  applyingRemote=true; renderAll(); applyingRemote=false;
+  subscribeRealtime();
+}
+async function pushRemote(obj){
+  return sb.from('workspace_data').upsert({workspace_id:WS_ID, data:obj, updated_at:new Date().toISOString()});
+}
+function subscribeRealtime(){
+  try{
+    sb.channel('ws-'+WS_ID).on('postgres_changes',
+      {event:'UPDATE',schema:'public',table:'workspace_data',filter:'workspace_id=eq.'+WS_ID},
+      payload=>{ if(payload.new && payload.new.data){ applyingRemote=true; DB=normalize(payload.new.data); renderAll(); applyingRemote=false; setCloudBadge('☁ Atualizado em outro aparelho'); } }
+    ).subscribe();
+  }catch(e){}
+}
+function cloudSync(){
+  if(!CLOUD || !WS_ID || !sb || applyingRemote) return;
+  clearTimeout(syncTimer); setCloudBadge('☁ Salvando…');
+  syncTimer = setTimeout(async ()=>{
+    try{ const {error}=await pushRemote(DB); setCloudBadge(error?'⚠ Falha ao salvar':'☁ Salvo'); }
+    catch(e){ setCloudBadge('⚠ Sem conexão — salvo localmente'); }
+  }, 800);
+}
+async function doLogout(){ try{ if(sb) await sb.auth.signOut(); }catch(e){} location.reload(); }
+
+boot();
+/* fim do app.js — Sistema AG */
